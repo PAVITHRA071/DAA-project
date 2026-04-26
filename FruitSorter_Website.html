@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fruit Sorter – Dutch National Flag Algorithm</title>
+<style>
+  :root {
+    --apple: #e74c3c; --orange-col: #f39c12; --banana: #f1c40f;
+    --apple-dark: #c0392b; --orange-dark: #d68910; --banana-dark: #d4ac0d;
+    --bg: #0f172a; --card: #1e293b; --card2: #263349; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8;
+    --green: #22c55e; --low-col: #ef4444; --mid-col: #a855f7; --high-col: #3b82f6;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'Segoe UI',system-ui,sans-serif; min-height:100vh; }
+
+  /* HEADER */
+  header { background:linear-gradient(135deg,#1e3a5f,#0f172a); border-bottom:1px solid var(--border); padding:20px 32px; display:flex; align-items:center; gap:16px; }
+  header .logo { font-size:2rem; }
+  header h1 { font-size:1.4rem; font-weight:700; color:#fff; }
+  header p { font-size:0.85rem; color:var(--muted); margin-top:2px; }
+
+  /* LAYOUT */
+  main { max-width:1200px; margin:0 auto; padding:24px 16px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  @media(max-width:768px){ .grid { grid-template-columns:1fr; } }
+
+  /* CARDS */
+  .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:20px; }
+  .card h2 { font-size:1rem; font-weight:600; color:var(--accent); margin-bottom:14px; display:flex; align-items:center; gap:8px; }
+
+  /* INPUT SECTION */
+  .fruit-palette { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+  .fruit-btn { padding:8px 18px; border:none; border-radius:24px; font-size:0.9rem; font-weight:600; cursor:pointer; transition:transform .15s,box-shadow .15s; display:flex; align-items:center; gap:6px; }
+  .fruit-btn:hover { transform:scale(1.05); box-shadow:0 4px 12px rgba(0,0,0,0.4); }
+  .fruit-btn.apple  { background:var(--apple); color:#fff; }
+  .fruit-btn.orange { background:var(--orange-col); color:#fff; }
+  .fruit-btn.banana { background:var(--banana); color:#1a1a1a; }
+  .fruit-btn.clear  { background:var(--border); color:var(--text); }
+  .fruit-btn.random { background:linear-gradient(135deg,#8b5cf6,#3b82f6); color:#fff; }
+
+  .input-array { display:flex; gap:6px; flex-wrap:wrap; min-height:52px; padding:10px; background:var(--card2); border-radius:10px; border:1px solid var(--border); align-items:center; }
+  .fruit-chip { padding:6px 14px; border-radius:20px; font-size:0.85rem; font-weight:600; cursor:pointer; transition:opacity .15s; position:relative; display:flex; align-items:center; gap:4px; }
+  .fruit-chip:hover { opacity:0.7; }
+  .fruit-chip.apple  { background:var(--apple); color:#fff; }
+  .fruit-chip.orange { background:var(--orange-col); color:#fff; }
+  .fruit-chip.banana { background:var(--banana); color:#1a1a1a; }
+  .hint { color:var(--muted); font-size:0.8rem; font-style:italic; }
+
+  /* VISUALIZER */
+  .viz-area { min-height:140px; display:flex; align-items:flex-end; gap:4px; padding:12px; background:var(--card2); border-radius:10px; border:1px solid var(--border); margin-bottom:12px; position:relative; flex-wrap:wrap; align-content:flex-end; }
+  .viz-bar { display:flex; flex-direction:column; align-items:center; gap:4px; flex:1; min-width:36px; transition:all .3s ease; }
+  .viz-bar .bar-body { width:100%; border-radius:8px 8px 0 0; min-height:60px; display:flex; align-items:center; justify-content:center; font-size:1.4rem; transition:all .3s ease; position:relative; }
+  .viz-bar .bar-label { font-size:0.65rem; color:var(--muted); }
+  .viz-bar .ptr { font-size:0.65rem; font-weight:700; border-radius:4px; padding:1px 5px; margin-top:2px; }
+  .viz-bar.apple  .bar-body { background:linear-gradient(180deg,var(--apple),var(--apple-dark)); }
+  .viz-bar.orange .bar-body { background:linear-gradient(180deg,var(--orange-col),var(--orange-dark)); }
+  .viz-bar.banana .bar-body { background:linear-gradient(180deg,var(--banana),var(--banana-dark)); }
+  .viz-bar.highlight { transform:scale(1.08); z-index:2; }
+  .viz-bar.swapping .bar-body { outline:3px solid #fff; outline-offset:2px; }
+  .ptr-low  { background:var(--low-col); color:#fff; }
+  .ptr-mid  { background:var(--mid-col); color:#fff; }
+  .ptr-high { background:var(--high-col); color:#fff; }
+
+  .ptr-legend { display:flex; gap:12px; margin-bottom:10px; font-size:0.78rem; }
+  .ptr-dot { width:10px; height:10px; border-radius:50%; display:inline-block; margin-right:4px; vertical-align:middle; }
+
+  /* CONTROLS */
+  .controls { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  .btn { padding:9px 20px; border:none; border-radius:8px; font-size:0.88rem; font-weight:600; cursor:pointer; transition:all .2s; display:flex; align-items:center; gap:6px; }
+  .btn:disabled { opacity:0.4; cursor:not-allowed; }
+  .btn-primary { background:linear-gradient(135deg,#2563eb,#1d4ed8); color:#fff; }
+  .btn-primary:hover:not(:disabled) { background:linear-gradient(135deg,#3b82f6,#2563eb); }
+  .btn-success { background:linear-gradient(135deg,#16a34a,#15803d); color:#fff; }
+  .btn-success:hover:not(:disabled) { background:linear-gradient(135deg,#22c55e,#16a34a); }
+  .btn-warn { background:linear-gradient(135deg,#d97706,#b45309); color:#fff; }
+  .btn-warn:hover:not(:disabled) { background:linear-gradient(135deg,#f59e0b,#d97706); }
+  .btn-outline { background:transparent; color:var(--text); border:1px solid var(--border); }
+  .btn-outline:hover:not(:disabled) { background:var(--border); }
+
+  /* SPEED CONTROL */
+  .speed-row { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+  .speed-row label { font-size:0.8rem; color:var(--muted); white-space:nowrap; }
+  input[type=range] { flex:1; accent-color:var(--accent); }
+
+  /* STEP LOG */
+  .step-log { background:var(--card2); border-radius:10px; border:1px solid var(--border); padding:10px 12px; max-height:180px; overflow-y:auto; font-size:0.8rem; }
+  .step-log::-webkit-scrollbar { width:4px; } .step-log::-webkit-scrollbar-thumb { background:var(--border); border-radius:4px; }
+  .log-entry { padding:5px 0; border-bottom:1px solid rgba(255,255,255,0.05); display:flex; gap:8px; align-items:flex-start; }
+  .log-entry:last-child { border-bottom:none; }
+  .log-step { background:var(--accent); color:#0f172a; font-weight:700; border-radius:4px; padding:1px 6px; font-size:0.75rem; white-space:nowrap; }
+  .log-action { color:var(--green); } .log-skip { color:var(--muted); } .log-done { color:#f59e0b; font-weight:600; }
+
+  /* STATS */
+  .stats-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:14px; }
+  .stat-box { background:var(--card2); border:1px solid var(--border); border-radius:10px; padding:12px; text-align:center; }
+  .stat-val { font-size:1.5rem; font-weight:700; color:var(--accent); }
+  .stat-lbl { font-size:0.72rem; color:var(--muted); margin-top:2px; }
+
+  /* COMPARISON TABLE */
+  table { width:100%; border-collapse:collapse; font-size:0.82rem; }
+  th { background:var(--card2); color:var(--accent); padding:9px 12px; text-align:left; border-bottom:2px solid var(--border); }
+  td { padding:8px 12px; border-bottom:1px solid var(--border); color:var(--text); }
+  tr:last-child td { border-bottom:none; }
+  tr:hover td { background:rgba(255,255,255,0.03); }
+  .badge { display:inline-block; padding:2px 8px; border-radius:12px; font-size:0.73rem; font-weight:600; }
+  .badge-green { background:#14532d; color:#86efac; }
+  .badge-red { background:#450a0a; color:#fca5a5; }
+  .badge-yellow { background:#422006; color:#fcd34d; }
+
+  /* PSEUDOCODE */
+  .pseudo { background:#0d1117; border:1px solid #30363d; border-radius:10px; padding:14px; font-family:'Courier New',monospace; font-size:0.8rem; line-height:1.8; overflow-x:auto; }
+  .pseudo .kw { color:#ff79c6; } .pseudo .fn { color:#50fa7b; } .pseudo .cm { color:#6272a4; }
+  .pseudo .var { color:#8be9fd; } .pseudo .str { color:#f1fa8c; }
+  .pseudo .hl { background:rgba(80,250,123,0.12); border-left:2px solid #50fa7b; padding-left:6px; margin-left:-8px; }
+
+  /* SUCCESS BANNER */
+  .success-banner { display:none; background:linear-gradient(135deg,#14532d,#166534); border:1px solid #16a34a; border-radius:12px; padding:14px 18px; margin-bottom:12px; text-align:center; }
+  .success-banner.show { display:block; }
+  .success-banner h3 { color:#86efac; font-size:1rem; margin-bottom:4px; }
+  .success-banner p { color:#bbf7d0; font-size:0.82rem; }
+
+  /* TABS */
+  .tabs { display:flex; gap:4px; margin-bottom:16px; background:var(--card2); border-radius:10px; padding:4px; }
+  .tab { padding:8px 16px; border-radius:8px; border:none; background:transparent; color:var(--muted); font-size:0.85rem; font-weight:500; cursor:pointer; transition:all .2s; }
+  .tab.active { background:var(--card); color:var(--text); box-shadow:0 1px 4px rgba(0,0,0,0.3); }
+
+  .tab-panel { display:none; } .tab-panel.active { display:block; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🍎🍊🍌</div>
+  <div>
+    <h1>Fruit Sorter – Dutch National Flag Algorithm</h1>
+    <p>DAA Micro Project · Divide-and-Conquer · O(n) Linear Time · Kongu Engineering College</p>
+  </div>
+</header>
+
+<main>
+  <div class="grid">
+    <!-- LEFT COLUMN -->
+    <div>
+      <!-- Input Builder -->
+      <div class="card" style="margin-bottom:16px">
+        <h2>📥 Build Input Array</h2>
+        <div class="fruit-palette">
+          <button class="fruit-btn apple"  onclick="addFruit(0)">🍎 Apple</button>
+          <button class="fruit-btn orange" onclick="addFruit(1)">🍊 Orange</button>
+          <button class="fruit-btn banana" onclick="addFruit(2)">🍌 Banana</button>
+          <button class="fruit-btn random" onclick="randomArray()">🎲 Random</button>
+          <button class="fruit-btn clear"  onclick="clearAll()">✕ Clear</button>
+        </div>
+        <div class="input-array" id="inputArray">
+          <span class="hint">Click fruits above to add them here…</span>
+        </div>
+        <div style="margin-top:8px;font-size:0.78rem;color:var(--muted)">Click a fruit in the array to remove it</div>
+      </div>
+
+      <!-- Visualizer -->
+      <div class="card" style="margin-bottom:16px">
+        <h2>🎬 Algorithm Visualizer</h2>
+        <div class="ptr-legend">
+          <span><span class="ptr-dot" style="background:var(--low-col)"></span>low</span>
+          <span><span class="ptr-dot" style="background:var(--mid-col)"></span>mid</span>
+          <span><span class="ptr-dot" style="background:var(--high-col)"></span>high</span>
+        </div>
+        <div class="viz-area" id="vizArea">
+          <span class="hint">Add fruits above and press Sort to visualize</span>
+        </div>
+        <div class="success-banner" id="successBanner">
+          <h3>✅ Sorting Complete!</h3>
+          <p id="successMsg"></p>
+        </div>
+        <div class="speed-row">
+          <label>Speed:</label>
+          <input type="range" id="speedSlider" min="100" max="2000" value="700" oninput="updateSpeed()">
+          <label id="speedLabel">0.7s</label>
+        </div>
+        <div class="controls">
+          <button class="btn btn-success" id="btnSort"   onclick="startSort()">▶ Sort</button>
+          <button class="btn btn-warn"    id="btnStep"   onclick="stepOnce()" disabled>⏭ Step</button>
+          <button class="btn btn-outline" id="btnReset"  onclick="resetViz()">↺ Reset</button>
+          <button class="btn btn-primary" id="btnAuto"   onclick="autoPlay()" disabled>⚡ Auto Play</button>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="card">
+        <h2>📊 Statistics</h2>
+        <div class="stats-grid">
+          <div class="stat-box"><div class="stat-val" id="statSwaps">0</div><div class="stat-lbl">Total Swaps</div></div>
+          <div class="stat-box"><div class="stat-val" id="statSteps">0</div><div class="stat-lbl">Steps Done</div></div>
+          <div class="stat-box"><div class="stat-val" id="statTotal">0</div><div class="stat-lbl">Total Steps</div></div>
+        </div>
+        <div class="step-log" id="stepLog"><div style="color:var(--muted);font-size:0.8rem">Log will appear here…</div></div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <div>
+      <!-- Tabs -->
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('algo')">Algorithm</button>
+        <button class="tab" onclick="switchTab('compare')">Comparison</button>
+        <button class="tab" onclick="switchTab('complexity')">Complexity</button>
+      </div>
+
+      <!-- ALGO TAB -->
+      <div class="tab-panel active" id="tab-algo">
+        <div class="card" style="margin-bottom:16px">
+          <h2>📝 Pseudocode</h2>
+          <div class="pseudo" id="pseudocode">
+<span class="fn">DutchNationalFlag</span>(<span class="var">arr</span>[], <span class="var">n</span>):
+  <span class="var">low</span>  = 0           <span class="cm">// Apple boundary</span>
+  <span class="var">mid</span>  = 0           <span class="cm">// Current pointer</span>
+  <span class="var">high</span> = n - 1       <span class="cm">// Banana boundary</span>
+
+  <span class="kw">while</span> <span class="var">mid</span> &lt;= <span class="var">high</span>:
+    <span class="kw">if</span> arr[<span class="var">mid</span>] == <span class="str">APPLE</span>:
+      swap(arr[<span class="var">low</span>], arr[<span class="var">mid</span>])
+      <span class="var">low</span>++; <span class="var">mid</span>++
+
+    <span class="kw">elif</span> arr[<span class="var">mid</span>] == <span class="str">ORANGE</span>:
+      <span class="var">mid</span>++
+
+    <span class="kw">else</span>:  <span class="cm">// BANANA</span>
+      swap(arr[<span class="var">mid</span>], arr[<span class="var">high</span>])
+      <span class="var">high</span>--
+
+  <span class="kw">return</span> arr
+          </div>
+        </div>
+        <div class="card" style="margin-bottom:16px">
+          <h2>🧠 How It Works</h2>
+          <p style="font-size:0.85rem;color:var(--muted);line-height:1.7;margin-bottom:10px">The array is divided into 4 regions at any point:</p>
+          <div style="display:flex;gap:4px;border-radius:8px;overflow:hidden;height:36px;margin-bottom:10px">
+            <div style="flex:1;background:var(--apple);display:flex;align-items:center;justify-content:center;font-size:0.75rem;font-weight:600;color:#fff">🍎 [0..low-1]</div>
+            <div style="flex:1;background:var(--orange-col);display:flex;align-items:center;justify-content:center;font-size:0.75rem;font-weight:600;color:#fff">🍊 [low..mid-1]</div>
+            <div style="flex:1;background:#334155;display:flex;align-items:center;justify-content:center;font-size:0.75rem;font-weight:600;color:var(--muted)">❓ [mid..high]</div>
+            <div style="flex:1;background:var(--banana);display:flex;align-items:center;justify-content:center;font-size:0.75rem;font-weight:600;color:#1a1a1a">🍌 [high+1..n-1]</div>
+          </div>
+          <ul style="font-size:0.83rem;color:var(--text);line-height:1.8;padding-left:16px">
+            <li><strong style="color:var(--low-col)">Apple at mid:</strong> swap with low, advance both low & mid</li>
+            <li><strong style="color:var(--mid-col)">Orange at mid:</strong> already in place, advance mid only</li>
+            <li><strong style="color:var(--high-col)">Banana at mid:</strong> swap with high, shrink high (don't advance mid)</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h2>⏱ Complexity</h2>
+          <table>
+            <tr><th>Metric</th><th>Value</th><th>Reason</th></tr>
+            <tr><td>Time (all cases)</td><td><span class="badge badge-green">O(n)</span></td><td>Each element visited once</td></tr>
+            <tr><td>Space</td><td><span class="badge badge-green">O(1)</span></td><td>In-place, 3 pointers only</td></tr>
+            <tr><td>Passes</td><td><span class="badge badge-green">1</span></td><td>Single left-to-right scan</td></tr>
+            <tr><td>Stability</td><td><span class="badge badge-yellow">Unstable</span></td><td>Swaps may reorder equal elements</td></tr>
+          </table>
+        </div>
+      </div>
+
+      <!-- COMPARE TAB -->
+      <div class="tab-panel" id="tab-compare">
+        <div class="card">
+          <h2>⚖️ Algorithm Comparison</h2>
+          <table>
+            <tr>
+              <th>Aspect</th>
+              <th>Dutch NF</th>
+              <th>Bubble Sort</th>
+              <th>Counting Sort</th>
+            </tr>
+            <tr>
+              <td>Paradigm</td>
+              <td>Divide & Conquer</td>
+              <td>Comparison</td>
+              <td>Non-comparison</td>
+            </tr>
+            <tr>
+              <td>Time Complexity</td>
+              <td><span class="badge badge-green">O(n)</span></td>
+              <td><span class="badge badge-red">O(n²)</span></td>
+              <td><span class="badge badge-green">O(n+k)</span></td>
+            </tr>
+            <tr>
+              <td>Space Complexity</td>
+              <td><span class="badge badge-green">O(1)</span></td>
+              <td><span class="badge badge-green">O(1)</span></td>
+              <td><span class="badge badge-yellow">O(k)</span></td>
+            </tr>
+            <tr>
+              <td>Passes Required</td>
+              <td><span class="badge badge-green">1</span></td>
+              <td><span class="badge badge-red">n−1</span></td>
+              <td><span class="badge badge-yellow">2</span></td>
+            </tr>
+            <tr>
+              <td>In-place</td>
+              <td>✅ Yes</td>
+              <td>✅ Yes</td>
+              <td>❌ No</td>
+            </tr>
+            <tr>
+              <td>Best for 3-way</td>
+              <td><span class="badge badge-green">Optimal</span></td>
+              <td><span class="badge badge-red">Too slow</span></td>
+              <td><span class="badge badge-yellow">Possible</span></td>
+            </tr>
+            <tr>
+              <td>Scalability</td>
+              <td>Excellent</td>
+              <td>Poor</td>
+              <td>Good</td>
+            </tr>
+          </table>
+          <div style="margin-top:14px;padding:12px;background:var(--card2);border-radius:8px;font-size:0.83rem;color:var(--muted);line-height:1.7">
+            <strong style="color:var(--text)">Why DNF wins for this problem:</strong><br>
+            The Dutch National Flag algorithm requires <em>exactly one pass</em> — mid starts at 0 and ends at high. 
+            No element is visited more than twice (once by mid, at most once more if swapped from high). 
+            This gives us the absolute minimum possible complexity for 3-way partitioning: <strong style="color:var(--green)">O(n)</strong>.
+          </div>
+        </div>
+      </div>
+
+      <!-- COMPLEXITY TAB -->
+      <div class="tab-panel" id="tab-complexity">
+        <div class="card" style="margin-bottom:16px">
+          <h2>📈 Performance Chart (Live)</h2>
+          <canvas id="perfChart" width="400" height="220" style="width:100%;border-radius:8px;background:var(--card2);padding:10px"></canvas>
+        </div>
+        <div class="card">
+          <h2>🔢 Complexity Breakdown</h2>
+          <table>
+            <tr><th>n (fruits)</th><th>DNF (steps)</th><th>Bubble (steps)</th><th>Speedup</th></tr>
+            <tr><td>10</td><td>10</td><td>45</td><td><span class="badge badge-green">4.5×</span></td></tr>
+            <tr><td>50</td><td>50</td><td>1,225</td><td><span class="badge badge-green">24.5×</span></td></tr>
+            <tr><td>100</td><td>100</td><td>4,950</td><td><span class="badge badge-green">49.5×</span></td></tr>
+            <tr><td>500</td><td>500</td><td>124,750</td><td><span class="badge badge-green">249.5×</span></td></tr>
+            <tr><td>1000</td><td>1,000</td><td>499,500</td><td><span class="badge badge-green">499.5×</span></td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+// ===========================
+// STATE
+// ===========================
+const FRUITS = [
+  { name:'Apple',  emoji:'🍎', cls:'apple' },
+  { name:'Orange', emoji:'🍊', cls:'orange' },
+  { name:'Banana', emoji:'🍌', cls:'banana' },
+];
+
+let inputArr = [];      // array of 0/1/2
+let workArr = [];       // working copy
+let steps = [];         // precomputed steps
+let stepIdx = 0;
+let speed = 700;
+let autoTimer = null;
+let sorting = false;
+
+// ===========================
+// INPUT BUILDING
+// ===========================
+function addFruit(v) {
+  if (inputArr.length >= 16) return;
+  inputArr.push(v);
+  renderInput();
+}
+
+function clearAll() {
+  inputArr = [];
+  renderInput();
+  resetViz();
+}
+
+function randomArray() {
+  const n = Math.floor(Math.random()*8)+4;
+  inputArr = Array.from({length:n}, ()=>Math.floor(Math.random()*3));
+  renderInput();
+  resetViz();
+}
+
+function renderInput() {
+  const el = document.getElementById('inputArray');
+  if (inputArr.length === 0) {
+    el.innerHTML = '<span class="hint">Click fruits above to add them here…</span>';
+    return;
+  }
+  el.innerHTML = inputArr.map((v,i) =>
+    `<div class="fruit-chip ${FRUITS[v].cls}" onclick="removeAt(${i})" title="Click to remove">
+      ${FRUITS[v].emoji} ${FRUITS[v].name}
+    </div>`
+  ).join('');
+}
+
+function removeAt(i) {
+  inputArr.splice(i,1);
+  renderInput();
+  resetViz();
+}
+
+// ===========================
+// ALGORITHM: precompute steps
+// ===========================
+function computeSteps(arr) {
+  const a = [...arr];
+  let low=0, mid=0, high=a.length-1;
+  const steps=[];
+  while(mid<=high){
+    const snap=[...a], action=a[mid];
+    if(a[mid]===0){
+      [a[low],a[mid]]=[a[mid],a[low]];
+      steps.push({type:'swap',low,mid,high,swapped:[low,mid],arr:[...a],msg:`arr[${mid}]=🍎 Apple → swap with arr[${low}], low++ mid++`});
+      low++; mid++;
+    } else if(a[mid]===1){
+      steps.push({type:'skip',low,mid,high,swapped:[],arr:[...a],msg:`arr[${mid}]=🍊 Orange → in place, mid++`});
+      mid++;
+    } else {
+      [a[mid],a[high]]=[a[high],a[mid]];
+      steps.push({type:'swap',low,mid,high,swapped:[mid,high],arr:[...a],msg:`arr[${mid}]=🍌 Banana → swap with arr[${high}], high--`});
+      high--;
+    }
+  }
+  steps.push({type:'done',low,mid,high,swapped:[],arr:[...a],msg:'✅ Sorting complete! All fruits are in order.'});
+  return steps;
+}
+
+// ===========================
+// VISUALIZER
+// ===========================
+function startSort(){
+  if(inputArr.length===0){ alert('Please add some fruits first!'); return; }
+  workArr=[...inputArr];
+  steps=computeSteps(workArr);
+  stepIdx=0;
+  sorting=true;
+  document.getElementById('btnSort').disabled=true;
+  document.getElementById('btnStep').disabled=false;
+  document.getElementById('btnAuto').disabled=false;
+  document.getElementById('successBanner').classList.remove('show');
+  document.getElementById('stepLog').innerHTML='';
+  document.getElementById('statSwaps').textContent='0';
+  document.getElementById('statSteps').textContent='0';
+  document.getElementById('statTotal').textContent=steps.length;
+  renderViz(workArr,[],[],0,0,workArr.length-1);
+}
+
+function renderViz(arr, swapped, ptrs, low, mid, high){
+  const el=document.getElementById('vizArea');
+  if(!arr||arr.length===0){ el.innerHTML='<span class="hint">Add fruits above and press Sort to visualize</span>'; return; }
+  el.innerHTML=arr.map((v,i)=>{
+    const f=FRUITS[v];
+    const isSwap=swapped.includes(i);
+    const ptrLabels=[];
+    if(i===low)  ptrLabels.push('<span class="ptr ptr-low">low</span>');
+    if(i===mid)  ptrLabels.push('<span class="ptr ptr-mid">mid</span>');
+    if(i===high) ptrLabels.push('<span class="ptr ptr-high">high</span>');
+    return `<div class="viz-bar ${f.cls}${isSwap?' swapping highlight':''}">
+      <div class="bar-body" style="height:${60+v*20}px">${f.emoji}</div>
+      <div class="bar-label">[${i}]</div>
+      ${ptrLabels.join('')}
+    </div>`;
+  }).join('');
+}
+
+function stepOnce(){
+  if(!sorting||stepIdx>=steps.length) return;
+  const s=steps[stepIdx];
+  
+  // Update viz with PREVIOUS arr state to show pointers before swap
+  const displayArr = stepIdx>0 ? steps[stepIdx-1].arr : workArr;
+  renderViz(s.arr, s.swapped, [], s.low, s.mid, s.high);
+
+  // Log
+  addLog(stepIdx+1, s);
+
+  // Stats
+  const swaps=steps.slice(0,stepIdx+1).filter(x=>x.type==='swap').length;
+  document.getElementById('statSwaps').textContent=swaps;
+  document.getElementById('statSteps').textContent=stepIdx+1;
+
+  if(s.type==='done'){
+    document.getElementById('successBanner').classList.add('show');
+    document.getElementById('successMsg').textContent=
+      `Sorted ${inputArr.length} fruits in ${steps.length-1} steps with ${swaps} swap(s). Time: O(n), Space: O(1)`;
+    sorting=false;
+    document.getElementById('btnStep').disabled=true;
+    document.getElementById('btnAuto').disabled=true;
+    stopAuto();
+  }
+  stepIdx++;
+}
+
+function addLog(n, s){
+  const log=document.getElementById('stepLog');
+  const cls=s.type==='done'?'log-done':s.type==='swap'?'log-action':'log-skip';
+  const entry=document.createElement('div');
+  entry.className='log-entry';
+  entry.innerHTML=`<span class="log-step">${n}</span><span class="${cls}">${s.msg}</span>`;
+  log.appendChild(entry);
+  log.scrollTop=log.scrollHeight;
+}
+
+function resetViz(){
+  stopAuto();
+  sorting=false;
+  steps=[]; stepIdx=0;
+  document.getElementById('btnSort').disabled=false;
+  document.getElementById('btnStep').disabled=true;
+  document.getElementById('btnAuto').disabled=true;
+  document.getElementById('successBanner').classList.remove('show');
+  document.getElementById('stepLog').innerHTML='<div style="color:var(--muted);font-size:0.8rem">Log will appear here…</div>';
+  document.getElementById('statSwaps').textContent='0';
+  document.getElementById('statSteps').textContent='0';
+  document.getElementById('statTotal').textContent='0';
+  if(inputArr.length>0){
+    renderViz(inputArr,[],[],0,0,inputArr.length-1);
+  } else {
+    document.getElementById('vizArea').innerHTML='<span class="hint">Add fruits above and press Sort to visualize</span>';
+  }
+}
+
+function autoPlay(){
+  if(autoTimer){ stopAuto(); return; }
+  document.getElementById('btnAuto').textContent='⏸ Pause';
+  autoTimer=setInterval(()=>{ stepOnce(); if(!sorting){ stopAuto(); }}, speed);
+}
+
+function stopAuto(){
+  clearInterval(autoTimer); autoTimer=null;
+  document.getElementById('btnAuto').textContent='⚡ Auto Play';
+}
+
+function updateSpeed(){
+  speed=parseInt(document.getElementById('speedSlider').value);
+  document.getElementById('speedLabel').textContent=(speed/1000).toFixed(1)+'s';
+  if(autoTimer){ stopAuto(); autoPlay(); }
+}
+
+// ===========================
+// TABS
+// ===========================
+function switchTab(id){
+  document.querySelectorAll('.tab').forEach((t,i)=>{
+    t.classList.toggle('active', ['algo','compare','complexity'][i]===id);
+  });
+  document.querySelectorAll('.tab-panel').forEach(p=>{
+    p.classList.toggle('active',p.id==='tab-'+id);
+  });
+  if(id==='complexity') drawChart();
+}
+
+// ===========================
+// CANVAS CHART
+// ===========================
+function drawChart(){
+  const c=document.getElementById('perfChart');
+  const ctx=c.getContext('2d');
+  const W=c.width, H=c.height;
+  ctx.clearRect(0,0,W,H);
+
+  const ns=[1,2,3,4,5,6,7,8,9,10];
+  const maxY=ns[ns.length-1]*ns[ns.length-1];
+  const pad={l:40,r:20,t:20,b:40};
+  const gw=W-pad.l-pad.r, gh=H-pad.t-pad.b;
+
+  function px(n){ return pad.l + (n-1)/(ns.length-1)*gw; }
+  function py(v){ return pad.t + gh - v/maxY*gh; }
+
+  ctx.strokeStyle='#334155'; ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){
+    const y=pad.t+i/4*gh;
+    ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(pad.l+gw,y); ctx.stroke();
+  }
+
+  // Bubble O(n²)
+  ctx.strokeStyle='#ef4444'; ctx.lineWidth=2.5; ctx.beginPath();
+  ns.forEach((n,i)=>{ const v=n*n; i===0?ctx.moveTo(px(n),py(v)):ctx.lineTo(px(n),py(v)); });
+  ctx.stroke();
+
+  // DNF O(n)
+  ctx.strokeStyle='#22c55e'; ctx.lineWidth=2.5; ctx.beginPath();
+  ns.forEach((n,i)=>{ i===0?ctx.moveTo(px(n),py(n)):ctx.lineTo(px(n),py(n)); });
+  ctx.stroke();
+
+  // Labels
+  ctx.fillStyle='#94a3b8'; ctx.font='11px Segoe UI'; ctx.textAlign='center';
+  ns.filter((_,i)=>i%2===0).forEach(n=>{ ctx.fillText('n='+n, px(n), H-8); });
+
+  // Legend
+  ctx.fillStyle='#22c55e'; ctx.fillRect(pad.l,8,16,3);
+  ctx.fillStyle='#e2e8f0'; ctx.font='11px Segoe UI'; ctx.textAlign='left'; ctx.fillText('DNF O(n)',pad.l+20,14);
+  ctx.fillStyle='#ef4444'; ctx.fillRect(pad.l+80,8,16,3);
+  ctx.fillStyle='#e2e8f0'; ctx.fillText('Bubble O(n²)',pad.l+100,14);
+}
+
+// Init with sample
+randomArray();
+</script>
+</body>
+</html>
